@@ -2,19 +2,16 @@
 """Ask a gateway nobody has identified yet what it is."""
 
 from dataclasses import dataclass
-from typing import Final
 
 from modbus_connection import IllegalDataAddressError, IllegalFunctionError, ModbusUnit
 
 from .enums import TemperatureFormat
 from .models import KNOWN_DEVICE_IDS, GatewayModel, model_for_device_id
+from .registers import Register
 from .single_unit.device import _MESSAGE_SPACING, _REQUIRED_TIMEOUT
 from .temperature import detect_temperature_format
 
 # Same addresses as single_unit.components
-_VANE_REGISTER: Final = 3
-_SETPOINT_REGISTER: Final = 4
-_DEVICE_ID_REGISTER: Final = 49
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -74,7 +71,7 @@ async def async_probe_gateway(unit: ModbusUnit) -> GatewayProbe:
     Asks for the timing the device would ask for, since the probe runs first.
     """
     unit.require_timeout(_REQUIRED_TIMEOUT)
-    device_id = await _async_read_or_none(unit, _DEVICE_ID_REGISTER)
+    device_id = await _async_read_or_none(unit, Register.DEVICE_ID)
     model = None if device_id is None else model_for_device_id(device_id)
     if model is None:
         return GatewayProbe(
@@ -87,8 +84,8 @@ async def async_probe_gateway(unit: ModbusUnit) -> GatewayProbe:
             vane_reported=False,
         )
     unit.set_message_spacing(_MESSAGE_SPACING)
-    raw_setpoint = await _async_read_or_none(unit, _SETPOINT_REGISTER)
-    raw_vane = await _async_read_or_none(unit, _VANE_REGISTER)
+    raw_setpoint = await _async_read_or_none(unit, Register.SETPOINT)
+    raw_vane = await _async_read_or_none(unit, Register.VANE)
     return GatewayProbe(
         device_id=device_id,
         model=model,

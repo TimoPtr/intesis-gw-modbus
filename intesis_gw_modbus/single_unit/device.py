@@ -6,12 +6,13 @@ from contextlib import suppress
 from typing import Final
 
 from modbus_connection import ModbusTimeoutError, ModbusUnit
-from modbus_connection.model import Device, Raw, UpdateReport
+from modbus_connection.model import Component, Device, Raw, UpdateReport
 
 from intesis_gw_modbus.brands.base import BrandTable
 from intesis_gw_modbus.enums import (
     ControlLock,
     FanSpeed,
+    Feature,
     Mode,
     TemperatureFormat,
     VanePosition,
@@ -19,10 +20,12 @@ from intesis_gw_modbus.enums import (
 from intesis_gw_modbus.errors import (
     INIT_ERROR_CODE,
     ErrorInfo,
+    UnsupportedFeatureError,
     UnsupportedValueError,
     WrongGatewayError,
     decode_error,
 )
+from intesis_gw_modbus.registers import Register
 from intesis_gw_modbus.temperature import (
     INIT_VALUE,
     detect_temperature_format,
@@ -48,8 +51,6 @@ READINGS: Final = ("control", "limits", "window", "lock", "temperatures", "statu
 SETTINGS: Final = ("diagnostics",)
 """Sub-systems that only change when someone configures the gateway."""
 
-ALL: Final = ("identity", *READINGS, *SETTINGS)
-
 CONTROL_LOCK_CODES: Final[Mapping[int, ControlLock]] = {
     0: ControlLock.REMOTE_UNLOCK,
     1: ControlLock.LOCK_ON_OFF,
@@ -57,13 +58,27 @@ CONTROL_LOCK_CODES: Final[Mapping[int, ControlLock]] = {
     3: ControlLock.REMOTE_ONLY,
 }
 
-DEFAULT_SETPOINT_MIN: Final = 16.0
-DEFAULT_SETPOINT_MAX: Final = 30.0
 DEFAULT_FAN_SPEED_COUNT: Final = 3
 
-ERROR_RESET_REGISTER: Final = 45
-GATEWAY_RESET_REGISTER: Final = 99
-EXTERNAL_TEMPERATURE_REGISTER: Final = 22
+ERROR_RESET_REGISTER: Final = Register.ERROR_RESET
+GATEWAY_RESET_REGISTER: Final = Register.GATEWAY_RESET
+EXTERNAL_TEMPERATURE_REGISTER: Final = Register.EXTERNAL_TEMPERATURE
+
+FEATURE_REGISTERS: Final[Mapping[Feature, Register]] = {
+    Feature.SETPOINT_LIMITS: Register.SETPOINT_MAX,
+    Feature.WINDOW_STATUS: Register.WINDOW_OPEN,
+    Feature.CONTROL_LOCK: Register.CONTROL_LOCK,
+    Feature.UNDERVOLTAGE_HOURS: Register.UNDERVOLTAGE_HOURS,
+    Feature.OUTDOOR_INTAKE_TEMPERATURE: Register.OUTDOOR_INTAKE_TEMPERATURE,
+    Feature.INPUT_REFERENCE_TEMPERATURE: Register.INPUT_REFERENCE_TEMPERATURE,
+    Feature.RETURN_PATH_TEMPERATURE: Register.RETURN_PATH_TEMPERATURE,
+    Feature.BLOCK_PERIODIC_SENDINGS: Register.BLOCK_PERIODIC_SENDINGS,
+    Feature.BUS_MASTER: Register.MASTER,
+    Feature.ERROR_ADDRESS: Register.ERROR_ADDRESS,
+    Feature.ERROR_RESET: Register.ERROR_RESET,
+    Feature.GATEWAY_RESET: Register.GATEWAY_RESET,
+}
+"""The register whose presence in a brand's manual gives it the feature."""
 
 _REQUIRED_TIMEOUT: Final = 3.0
 _MESSAGE_SPACING: Final = 0.02
@@ -75,6 +90,11 @@ class IntesisSingleUnitGateway(Device):
 
     Satisfies :class:`intesis_gw_modbus.ac.AirConditioner`. Temperatures are
     degrees Celsius whatever the gateway's DIP-switch format.
+
+    Only the registers the brand's manual documents are read and written. A
+    reading the brand has no register for is ``None``, and a sub-system none
+    of whose registers it documents is left out of ``readings`` and
+    ``settings``, so it shows in no update report.
     """
 
     def __init__(
@@ -87,6 +107,7 @@ class IntesisSingleUnitGateway(Device):
         """Bind to a unit and ask for the timing a 9600-baud RTU link needs."""
         super().__init__(unit)
         self.brand = brand
+        self._disabled_when_set = brand.gateway_disabled_code == 1
         self.temperature_format = temperature_format
         unit.require_timeout(_REQUIRED_TIMEOUT)
         unit.set_message_spacing(_MESSAGE_SPACING)
@@ -98,6 +119,43 @@ class IntesisSingleUnitGateway(Device):
         self.diagnostics = Diagnostics(unit)
         self.status = Status(unit)
         self.temperatures = Temperatures(unit)
+        self._documented(("identity",))
+        self.readings = self._documented(READINGS)
+        """The sub-systems of ``READINGS`` this brand has registers for."""
+        self.settings = self._documented(SETTINGS)
+        """The sub-systems of ``SETTINGS`` this brand has registers for."""
+
+    def _documented(self, names: Iterable[str]) -> tuple[str, ...]:
+        """Narrow each sub-system to the brand's registers; name what is left."""
+        kept: list[str] = []
+        for name in names:
+            component: Component = getattr(self, name)
+            fields = [
+                field
+                for field, declared in component.declared_fields.items()
+                if declared.address in self.brand.registers
+            ]
+            if len(fields) < len(component.declared_fields):
+                component.restrict_fields(fields)
+            if fields:
+                kept.append(name)
+        return tuple(kept)
+
+    @property
+    def supported_features(self) -> frozenset[Feature]:
+        """The optional readings and commands this brand has a register for."""
+        return frozenset(
+            feature
+            for feature, register in FEATURE_REGISTERS.items()
+            if register in self.brand.registers
+        )
+
+    def _require(self, register: Register) -> None:
+        """Refuse a write to a register the brand's manual does not document."""
+        if register not in self.brand.registers:
+            raise UnsupportedFeatureError(
+                f"{self.brand.name} gateways have no register {register}"
+            )
 
     async def _async_setup(self) -> None:
         """Read the identity block once and check it is the expected brand."""
@@ -111,19 +169,19 @@ class IntesisSingleUnitGateway(Device):
 
     async def async_update_readings(self) -> UpdateReport:
         """Refresh what the unit reports and does."""
-        report = await self.async_poll(READINGS)
+        report = await self.async_poll(self.readings)
         self._follow_temperature_format()
         return report
 
     async def async_update_settings(self) -> UpdateReport:
         """Refresh the gateway's own behaviour switches and counters."""
-        return await self.async_poll(SETTINGS)
+        return await self.async_poll(self.settings)
 
     async def async_update(self) -> UpdateReport:
         """Refresh every polled sub-system."""
-        report = await self.async_poll(READINGS)
+        report = await self.async_poll(self.readings)
         self._follow_temperature_format()
-        return await self.async_poll(SETTINGS, report)
+        return await self.async_poll(self.settings, report)
 
     def _follow_temperature_format(self) -> None:
         """
@@ -136,8 +194,10 @@ class IntesisSingleUnitGateway(Device):
         if detected is not None:
             self.temperature_format = detected
 
-    async def async_read_raw(self, names: Iterable[str] = ALL) -> Raw:
+    async def async_read_raw(self, names: Iterable[str] | None = None) -> Raw:
         """Every register this device reads, undecoded, for diagnostics."""
+        if names is None:
+            names = ("identity", *self.readings, *self.settings)
         return await super().async_read_raw(names)
 
     # -- conversions -------------------------------------------------------
@@ -208,13 +268,13 @@ class IntesisSingleUnitGateway(Device):
     def setpoint_min(self) -> float:
         """The lowest setpoint the unit accepts right now."""
         value = self._celsius(self.limits.setpoint_min)
-        return DEFAULT_SETPOINT_MIN if value is None else value
+        return self.brand.setpoint_min if value is None else value
 
     @property
     def setpoint_max(self) -> float:
         """The highest setpoint the unit accepts right now."""
         value = self._celsius(self.limits.setpoint_max)
-        return DEFAULT_SETPOINT_MAX if value is None else value
+        return self.brand.setpoint_max if value is None else value
 
     @property
     def setpoint_step(self) -> float:
@@ -228,7 +288,15 @@ class IntesisSingleUnitGateway(Device):
 
     @property
     def available_fan_speeds(self) -> tuple[FanSpeed, ...]:
-        """Auto plus the speeds the unit reports having (register 21)."""
+        """
+        Return the fan speeds the unit can be set to.
+
+        Where the brand's manual ties the codes to the number of speeds the
+        unit reports (register 21), auto plus that many. Otherwise every speed
+        the manual lists: nothing says which codes a smaller unit keeps.
+        """
+        if not self.brand.fan_speed_sets:
+            return tuple(self.brand.fan_speeds.values())
         count = self.max_fan_speeds
         if count is None:
             count = DEFAULT_FAN_SPEED_COUNT
@@ -278,9 +346,9 @@ class IntesisSingleUnitGateway(Device):
         low = self.limits.setpoint_min
         high = self.limits.setpoint_max
         if low is None:
-            low = self._raw(DEFAULT_SETPOINT_MIN)
+            low = self._raw(self.brand.setpoint_min)
         if high is None:
-            high = self._raw(DEFAULT_SETPOINT_MAX)
+            high = self._raw(self.brand.setpoint_max)
         if not low <= raw <= high:
             raise UnsupportedValueError(
                 f"setpoint {value} is outside {self.setpoint_min}..{self.setpoint_max}"
@@ -342,7 +410,8 @@ class IntesisSingleUnitGateway(Device):
     @property
     def gateway_disabled(self) -> bool | None:
         """Whether the gateway is disabled (register 7)."""
-        return self.control.gateway_disabled
+        raw = self.control.gateway_disabled
+        return None if raw is None else raw is self._disabled_when_set
 
     @property
     def remote_control_disabled(self) -> bool | None:
@@ -401,7 +470,7 @@ class IntesisSingleUnitGateway(Device):
         """Feed the unit an external reference temperature; ``None`` withdraws it."""
         if value is None:
             await self.modbus_unit.write_register(
-                EXTERNAL_TEMPERATURE_REGISTER, INIT_VALUE
+                Register.EXTERNAL_TEMPERATURE, INIT_VALUE
             )
             return
         await self.limits.write("external_temperature", self._raw(value))
@@ -416,7 +485,9 @@ class IntesisSingleUnitGateway(Device):
 
     async def async_set_gateway_disabled(self, disabled: bool) -> None:  # noqa: FBT001
         """Disable or enable the gateway."""
-        await self.control.write("gateway_disabled", disabled)
+        await self.control.write(
+            "gateway_disabled", disabled is self._disabled_when_set
+        )
 
     async def async_set_remote_control_disabled(self, disabled: bool) -> None:  # noqa: FBT001
         """Disable or enable the wall remote controller."""
@@ -424,15 +495,18 @@ class IntesisSingleUnitGateway(Device):
 
     async def async_set_block_periodic_sendings(self, blocked: bool) -> None:  # noqa: FBT001
         """Withhold unchanged commands from the unit, or send them all."""
+        self._require(Register.BLOCK_PERIODIC_SENDINGS)
         await self.diagnostics.write("block_periodic_sendings", blocked)
 
     async def async_set_master(self, master: bool) -> None:  # noqa: FBT001
-        """Make the gateway master or slave on the XY bus."""
+        """Make the gateway master or slave on the bus of the unit."""
+        self._require(Register.MASTER)
         await self.diagnostics.write("is_master", master)
 
     async def async_reset_error(self) -> None:
         """Acknowledge the unit's error (write-only register 45)."""
-        await self.modbus_unit.write_register(ERROR_RESET_REGISTER, 1)
+        self._require(Register.ERROR_RESET)
+        await self.modbus_unit.write_register(Register.ERROR_RESET, 1)
 
     async def async_reset_gateway(self) -> None:
         """
@@ -441,8 +515,9 @@ class IntesisSingleUnitGateway(Device):
         An INMBSMHI001R000 restarts on the request and does not answer it, so
         a timeout here is the reset having been taken, not a failure.
         """
+        self._require(Register.GATEWAY_RESET)
         with suppress(ModbusTimeoutError):
-            await self.modbus_unit.write_register(GATEWAY_RESET_REGISTER, 1)
+            await self.modbus_unit.write_register(Register.GATEWAY_RESET, 1)
 
 
 def _lookup[T](mapping: Mapping[int, T], code: int | None) -> T | None:

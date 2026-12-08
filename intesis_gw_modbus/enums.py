@@ -35,18 +35,33 @@ class FanSpeed(StrEnum):
     AUTO = "auto"
     LOW = "low"
     MEDIUM = "medium"
+    MEDIUM_1 = "medium_1"
+    MEDIUM_2 = "medium_2"
     HIGH = "high"
     POWERFUL = "powerful"
+    SPEED_1 = "speed_1"
+    SPEED_2 = "speed_2"
+    SPEED_3 = "speed_3"
+    SPEED_4 = "speed_4"
+    SPEED_5 = "speed_5"
+    SPEED_6 = "speed_6"
+    SPEED_7 = "speed_7"
 
 
 class VanePosition(StrEnum):
     """Air conditioner vane (louver) position."""
 
+    AUTO = "auto"
+    NO_SWING = "no_swing"
     SWING = "swing"
+    SWIRL = "swirl"
     POSITION_1 = "position_1"
     POSITION_2 = "position_2"
     POSITION_3 = "position_3"
     POSITION_4 = "position_4"
+    POSITION_5 = "position_5"
+    POSITION_6 = "position_6"
+    POSITION_7 = "position_7"
 
 
 class ControlLock(StrEnum):
@@ -65,3 +80,24 @@ class ErrorState(StrEnum):
     INITIALISING = "initialising"
     COMMUNICATION_ERROR = "communication_error"
     UNIT_ERROR = "unit_error"
+
+
+class Feature(StrEnum):
+    """
+    What a single-unit gateway has only if its brand documents the register.
+
+    Everything else a single-unit gateway offers is common to every brand.
+    """
+
+    SETPOINT_LIMITS = "setpoint_limits"
+    WINDOW_STATUS = "window_status"
+    CONTROL_LOCK = "control_lock"
+    UNDERVOLTAGE_HOURS = "undervoltage_hours"
+    OUTDOOR_INTAKE_TEMPERATURE = "outdoor_intake_temperature"
+    INPUT_REFERENCE_TEMPERATURE = "input_reference_temperature"
+    RETURN_PATH_TEMPERATURE = "return_path_temperature"
+    BLOCK_PERIODIC_SENDINGS = "block_periodic_sendings"
+    BUS_MASTER = "bus_master"
+    ERROR_ADDRESS = "error_address"
+    ERROR_RESET = "error_reset"
+    GATEWAY_RESET = "gateway_reset"

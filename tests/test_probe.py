@@ -70,11 +70,11 @@ async def test_probe_names_brand_without_table(
     mock_modbus_unit: MockModbusUnit,
 ) -> None:
     seed_single_unit(mock_modbus_unit)
-    mock_modbus_unit.holding[49] = 0x0801
+    mock_modbus_unit.holding[49] = 0x0D00
     probe = await async_probe_gateway(mock_modbus_unit)
-    assert probe.device_id == 0x0801
+    assert probe.device_id == 0x0D00
     assert probe.model is None
-    assert probe.unsupported_brand == "Daikin"
+    assert probe.unsupported_brand == "Fujitsu"
 
 
 async def test_probe_of_unknown_device_id(mock_modbus_unit: MockModbusUnit) -> None:

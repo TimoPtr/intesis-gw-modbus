@@ -19,12 +19,105 @@ This library was built with the help of [Claude](https://claude.ai) (Anthropic).
 |---|---|---|
 | INMBSMHI001R000 (Mitsubishi Heavy Industries, RTU) | single-unit | modelled from the manual (r6.4), verified against the mock backend |
 | INMBSMHI048O000 / INMBSMHI128O000 (MHI, RTU or TCP) | multi-unit | modelled from the manual (r1.0), verified against the mock backend only |
+| INMBSDAI001R000 (Daikin VRV and Sky Air, RTU) | single-unit | modelled from the manual (v1.0.1), verified against the mock backend only |
+| INMBSHIT001R000 (Hitachi, RTU) | single-unit | modelled from the manual (v1.6), verified against the mock backend only |
+| INMBSPAN001R000 (Panasonic ECOi, ECOg and PACi, RTU) | single-unit | modelled from the manual (v2.8), verified against the mock backend only |
+| INMBSTOS001R000 (Toshiba VRF and Digital, RTU) | single-unit | modelled from the manual (r2.9), verified against the mock backend only |
+| INMBSSAM001R000 (Samsung NASA, RTU) | single-unit | modelled from the manual (v1.5), verified against the mock backend only |
+| INMBSHIS001R000 (Hisense VRF, RTU) | single-unit | modelled from the manual (v1.6), verified against the mock backend only |
+| INMBSMIT001I000 (Mitsubishi Electric, RTU) | single-unit | modelled from the manual (r2.8), verified against the mock backend only |
+| INMBSLGE001R000 (LG VRF, RTU) | single-unit | modelled from the manual (v1.9), verified against the mock backend only |
 
-The single-unit register map is shared by the other brands' `INMBSxxx001R000`
-gateways. Their device ids are known (Daikin `0x0801`, Panasonic `0x1500`,
-Toshiba `0x1F00`, LG `0x1000`, Hitachi `0x1400`, Samsung `0x1200`) but their
-code and error tables are not written yet: see
-[docs/adding-a-brand.md](docs/adding-a-brand.md).
+The single-unit gateways of the other brands share the layout of the register
+map, but each brand's manual documents its own subset of it, with its own code
+and error tables: see [docs/adding-a-brand.md](docs/adding-a-brand.md). Two
+documented gateways have no table:
+
+- Fujitsu (`0x0D00`): the INMBSFGL001R000 and the INMBSFGL001I000 report the
+  same device id and document different registers, so the id does not say
+  which map to read.
+- Midea (INMBSMID001I000): its manual documents no device id register, so the
+  gateway cannot be identified.
+
+What a brand's manual does not document is not read or written. On a Daikin
+gateway that leaves out the setpoint limits, the open-window status, the
+control lock, the extra temperatures, the bus role and both resets; on a
+Hitachi gateway the control lock, the undervoltage counter, the outdoor intake
+and input reference temperatures and the periodic sendings switch. Those
+readings are `None`, the sub-systems that hold nothing else are missing from
+`readings` and `settings`, and the setters raise `UnsupportedFeatureError`, a
+kind of `UnsupportedValueError`.
+`supported_features` lists what a gateway does have, as `Feature` members.
+
+Registers a manual documents that the library has no field for are named in
+`Register` but not read: the left/right vane (26, or the pulse at 34), the
+filter status and reset, the indoor unit count, the Panasonic auto mode and
+demand rate registers, and the Panasonic registers above 1000. The ambient
+temperature (register 5) can be written on a Panasonic or Toshiba gateway;
+the library only reads it. A Toshiba, Samsung or Mitsubishi Electric gateway
+has no switch value register.
+
+The manuals of the brands other than MHI were read against what the library
+assumes (December 2026). They agree on the serial link, the function codes,
+the mode codes, the temperature formats, the 0x8000 initialisation value and
+error code 65535. What they leave open, or say differently:
+
+- None gives an initialisation period or the error code 65532 an
+  INMBSMHI001R000 shows meanwhile, so on those gateways nothing is withheld
+  after a reset beyond the temperatures that read 0x8000.
+- Only the MHI manual ties the fan speed codes to the number of speeds
+  (register 21). The other tables keep every code the manual lists; LG's
+  manual numbers its speeds 1 to 7 without naming them (`SPEED_1` to
+  `SPEED_7`). On a Mitsubishi Electric gateway a DIP switch sets the number
+  of speeds.
+- The Samsung manual (v1.5) prints register 7 the other way round ("0:
+  Gateway disabled (Default)"). The library follows it
+  (`BrandTable.gateway_disabled_code`); see the checks below.
+- The periodic sendings switch (register 97) needs a minimum firmware on
+  every brand (MHI 0.14, Daikin 1.5, Panasonic and Toshiba 2.3, Samsung 0.3,
+  Mitsubishi Electric 2.1, LG 1.7). What an older gateway answers is not
+  documented.
+- A Panasonic or Toshiba gateway applies the external temperature (register
+  22) directly instead of shifting the setpoint.
+- The Daikin manual limits a read to 50 registers and the Samsung one to
+  100; the library's largest read is 12.
+
+### To check on a real gateway
+
+> [!WARNING]
+> Only the INMBSMHI001R000 has been run against hardware. Every other brand
+> is modelled from its manual alone, and the points below are open until
+> someone with the gateway checks them. If you own one, please open an issue
+> with what you see.
+
+- **Samsung, gateway disablement (register 7).** The manual prints "0:
+  Gateway disabled (Default)" and "1: Gateway enabled", the reverse of every
+  other brand. The library follows the manual, so on Samsung 0 reads as
+  disabled. If that is a misprint, a gateway that works normally shows as
+  disabled, and `async_set_gateway_disabled` does the opposite of what it is
+  asked. To check: read register 7 on a gateway that works normally. The
+  manual says it holds 1; if it holds 0, the manual is wrong and the library
+  must treat Samsung like the others.
+- **Fan speeds.** Three things the manuals do not settle:
+  - Which codes a unit with fewer speeds accepts. Only the MHI manual ties
+    the codes of register 2 to the number of speeds in register 21; for the
+    other brands `available_fan_speeds` offers every code the manual lists,
+    so a speed the unit lacks may be offered. To check: compare register 21
+    with the speeds the unit takes, and note what register 2 reads back
+    after writing one it does not have.
+  - What LG's seven speeds are. The manual numbers them ("1..7: Pos. 1 ..
+    Pos. 7") without naming them, hence `SPEED_1` to `SPEED_7`. To check:
+    which remote-controller speed each number selects, and how many a unit
+    has.
+  - The names chosen for extra speeds: "Super-high" (Hitachi, Hisense, code
+    4) is `POWERFUL`, and Mitsubishi Electric's "Mid-1" and "Mid-2" are
+    `MEDIUM_1` and `MEDIUM_2`. On a Mitsubishi Electric gateway a DIP switch
+    (SW1) sets the number of speeds and whether auto exists.
+- **Start-up.** Whether the gateway shows an error code and placeholder
+  state (off, auto, an alarm) while it initialises, as an INMBSMHI001R000
+  does with 65532 for two minutes.
+- **Periodic sendings (register 97) on old firmware.** Whether a gateway
+  below the firmware its manual names refuses the read.
 
 ### Single-unit gateways (INMBSxxx001R000)
 

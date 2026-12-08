@@ -37,8 +37,12 @@ that need a real unit.
 - `errors.py`: exceptions and `decode_error`. `ac.py`: the `AirConditioner`
   protocol both gateway families satisfy.
 - `brands/`: one data table per AC brand (`base.py` defines `BrandTable`,
-  `mhi.py` is the reference). Brand data is data, never code; see
+  `mhi.py` is the reference). Brand data is data, never code, and includes
+  the set of registers the brand's manual documents; see
   `docs/adding-a-brand.md`.
+- `registers.py`: `Register`, the single-unit registers by name (the value is
+  the protocol address), and `COMMON_REGISTERS`, the ones every brand's
+  manual documents.
 - `models.py`: part numbers in `MODELS`, device ids of brands without a table
   in `KNOWN_DEVICE_IDS`, `model_for_device_id`. `probe.py`:
   `async_probe_gateway`, what a config flow asks before it knows the model.
@@ -63,7 +67,9 @@ that need a real unit.
   (addresses, code maps, error tables, English descriptions). Cite the manual
   revision and section in the docstring or comment. Do not commit the PDFs;
   they are copyrighted. The MHI manuals are r6.4 (single-unit) and r1.0
-  (multi-unit).
+  (multi-unit); the other single-unit manuals are Daikin v1.0.1, Hitachi
+  v1.6, Panasonic v2.8, Toshiba r2.9, Samsung v1.5, Hisense v1.6,
+  Mitsubishi Electric r2.8 and LG v1.9.
 - Hardware behaviour the manual does not state is unknown, not assumed. Say so
   in a comment and keep a test that pins the chosen behaviour. Hardware facts
   in the README go under the gateway family they were read from.
@@ -86,7 +92,8 @@ that need a real unit.
 
 ## Behaviour the integration relies on
 
-- Readings are `None` when unknown; setters raise `UnsupportedValueError` for
+- Readings are `None` when unknown; setters raise `UnsupportedFeatureError`
+  for a register the brand lacks, `UnsupportedValueError` for
   values the unit cannot take and let `ModbusError` propagate.
 - Single-unit: `detected_temperature_format` reflects the DIP switches each
   poll; `available_fan_speeds` follows register 21 through

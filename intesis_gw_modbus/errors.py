@@ -53,5 +53,15 @@ class UnsupportedValueError(IntesisError, ValueError):
     """A value the gateway, unit or brand cannot accept."""
 
 
+class UnsupportedFeatureError(UnsupportedValueError):
+    """
+    Something the gateway has no register for.
+
+    Which registers a gateway has depends on the brand it is made for, so the
+    request can never succeed on this gateway, whatever the value. It is also
+    an `UnsupportedValueError`, which is what the setters used to raise.
+    """
+
+
 class NoIndoorUnitsError(IntesisError):
     """A multi-unit gateway reported no indoor unit; it may still be booting."""
