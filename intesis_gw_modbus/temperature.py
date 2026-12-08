@@ -13,9 +13,11 @@ INIT_VALUE: Final = 0x8000
 _RAW_LIMIT: Final = 0x7FFF
 """Largest magnitude a temperature register holds; 0x8000 is the sentinel."""
 
-_CELSIUS_RANGE: Final = range(16, 32)
-_FAHRENHEIT_RANGE: Final = range(60, 91)
-_DECICELSIUS_RANGE: Final = range(160, 311)
+# Wide enough for every brand's setpoint: a Hitachi unit goes up to 32 °C,
+# which its manual (v1.6) gives as 94 °F.
+_CELSIUS_RANGE: Final = range(16, 33)
+_FAHRENHEIT_RANGE: Final = range(60, 95)
+_DECICELSIUS_RANGE: Final = range(160, 321)
 
 
 def to_celsius(raw: int | None, fmt: TemperatureFormat) -> float | None:

@@ -6,7 +6,15 @@ from dataclasses import dataclass
 from typing import Final
 
 from .brands import BRANDS, BrandTable
+from .brands.daikin import DAIKIN
+from .brands.hisense import HISENSE
+from .brands.hitachi import HITACHI
+from .brands.lg import LG
 from .brands.mhi import MHI
+from .brands.mitsubishi_electric import MITSUBISHI_ELECTRIC
+from .brands.panasonic import PANASONIC
+from .brands.samsung import SAMSUNG
+from .brands.toshiba import TOSHIBA
 from .enums import GatewayFamily
 
 
@@ -42,19 +50,64 @@ MODELS: Final[Mapping[str, GatewayModel]] = {
             family=GatewayFamily.MULTI_UNIT,
             unit_count=128,
         ),
+        GatewayModel(
+            name="INMBSDAI001R000",
+            brand=DAIKIN,
+            family=GatewayFamily.SINGLE_UNIT,
+            unit_count=None,
+        ),
+        GatewayModel(
+            name="INMBSHIT001R000",
+            brand=HITACHI,
+            family=GatewayFamily.SINGLE_UNIT,
+            unit_count=None,
+        ),
+        GatewayModel(
+            name="INMBSPAN001R000",
+            brand=PANASONIC,
+            family=GatewayFamily.SINGLE_UNIT,
+            unit_count=None,
+        ),
+        GatewayModel(
+            name="INMBSTOS001R000",
+            brand=TOSHIBA,
+            family=GatewayFamily.SINGLE_UNIT,
+            unit_count=None,
+        ),
+        GatewayModel(
+            name="INMBSSAM001R000",
+            brand=SAMSUNG,
+            family=GatewayFamily.SINGLE_UNIT,
+            unit_count=None,
+        ),
+        GatewayModel(
+            name="INMBSHIS001R000",
+            brand=HISENSE,
+            family=GatewayFamily.SINGLE_UNIT,
+            unit_count=None,
+        ),
+        GatewayModel(
+            name="INMBSMIT001I000",
+            brand=MITSUBISHI_ELECTRIC,
+            family=GatewayFamily.SINGLE_UNIT,
+            unit_count=None,
+        ),
+        GatewayModel(
+            name="INMBSLGE001R000",
+            brand=LG,
+            family=GatewayFamily.SINGLE_UNIT,
+            unit_count=None,
+        ),
     )
 }
 """Every gateway model this library models, by part number."""
 
 KNOWN_DEVICE_IDS: Final[Mapping[int, str]] = {
-    0x0801: "Daikin",
-    0x1500: "Panasonic",
-    0x1F00: "Toshiba",
-    0x1000: "LG",
-    0x1400: "Hitachi",
-    0x1200: "Samsung",
+    # INMBSFGL001R000 and INMBSFGL001I000 report the same id and document
+    # different registers, so the id does not say which map to read
+    0x0D00: "Fujitsu",
 }
-"""Register 49 values of single-unit gateways documented but not yet tabled."""
+"""Register 49 values of single-unit gateways documented but not tabled."""
 
 
 def model_for_device_id(device_id: int) -> GatewayModel | None:

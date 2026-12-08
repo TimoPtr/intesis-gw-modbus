@@ -7,6 +7,7 @@ from .enums import (
     ControlLock,
     ErrorState,
     FanSpeed,
+    Feature,
     GatewayFamily,
     Mode,
     TemperatureFormat,
@@ -16,12 +17,14 @@ from .errors import (
     ErrorInfo,
     IntesisError,
     NoIndoorUnitsError,
+    UnsupportedFeatureError,
     UnsupportedValueError,
     WrongGatewayError,
 )
 from .models import KNOWN_DEVICE_IDS, MODELS, GatewayModel, model_for_device_id
 from .multi_unit.device import IndoorUnitView, IntesisMultiUnitGateway
 from .probe import GatewayProbe, async_probe_gateway
+from .registers import Register
 from .single_unit.device import IntesisSingleUnitGateway
 from .temperature import INIT_VALUE, detect_temperature_format
 
@@ -36,6 +39,7 @@ __all__ = [
     "ErrorInfo",
     "ErrorState",
     "FanSpeed",
+    "Feature",
     "GatewayFamily",
     "GatewayModel",
     "GatewayProbe",
@@ -45,7 +49,9 @@ __all__ = [
     "IntesisSingleUnitGateway",
     "Mode",
     "NoIndoorUnitsError",
+    "Register",
     "TemperatureFormat",
+    "UnsupportedFeatureError",
     "UnsupportedValueError",
     "VanePosition",
     "WrongGatewayError",

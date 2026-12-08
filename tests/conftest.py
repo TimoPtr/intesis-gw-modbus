@@ -45,6 +45,68 @@ SINGLE_UNIT_REGISTERS: dict[int, int] = {
 
 _IDENTITY = {48, 49, 50}
 
+# A healthy INMBSDAI001R000, DIP switches on x1 °C: only the addresses the
+# Daikin manual (v1.0.1, section 5.2) documents.
+DAIKIN_REGISTERS: dict[int, int] = {
+    0: 1,  # on
+    1: 4,  # cool
+    2: 3,  # high
+    3: 5,  # position 5
+    4: 22,  # setpoint 22 °C
+    5: 24,  # ambient 24 °C
+    6: 0,
+    7: 0,
+    8: 0,
+    9: 321,  # operation hours
+    10: 0,
+    11: 0,
+    13: 30,
+    14: 2,
+    15: 1,
+    21: 3,  # three fan speeds
+    22: INIT_VALUE,
+    23: 22,  # real setpoint
+    26: 0,  # left/right vane auto
+    48: 0x0012,
+    49: 0x0801,  # Daikin device id
+    50: 0x000F,
+    55: 3,  # undervoltage counter
+    81: 0,
+    97: 0,
+}
+
+# A healthy INMBSHIT001R000, DIP switches on x10 °C: only the readable
+# addresses the Hitachi manual (v1.6, section 4.2) documents.
+HITACHI_REGISTERS: dict[int, int] = {
+    0: 1,  # on
+    1: 1,  # heat
+    2: 4,  # super-high
+    3: 7,  # position 7
+    4: 215,  # setpoint 21.5 °C
+    5: 203,  # ambient 20.3 °C
+    6: 0,
+    7: 0,
+    8: 0,
+    9: 4321,  # operation hours
+    10: 0,
+    11: 0,
+    13: 30,
+    14: 2,
+    15: 1,
+    21: 4,  # four fan speeds
+    22: INIT_VALUE,
+    23: 215,  # real setpoint
+    24: 320,  # max setpoint
+    25: 170,  # min setpoint
+    31: 0,  # window closed
+    48: 0x0012,
+    49: 0x1400,  # Hitachi device id
+    50: 0x0010,
+    66: 240,  # return path 24.0 °C
+    81: 0,
+    98: 1,  # master
+}
+
 # What an INMBSMHI001R000 (software version 16, XY bus master) reads for the
 # two minutes after a reset, where it differs from normal operation. Read off
 # the hardware on 2026-11-25: only the temperatures hold INIT_VALUE.
@@ -70,6 +132,12 @@ INITIALISING_OVERRIDES: dict[int, int] = {
 def seed_single_unit(unit: MockModbusUnit) -> None:
     """Seed a healthy single-unit gateway."""
     for address, value in SINGLE_UNIT_REGISTERS.items():
+        unit.holding[address] = value
+
+
+def seed_registers(unit: MockModbusUnit, registers: dict[int, int]) -> None:
+    """Seed a gateway with exactly these holding registers."""
+    for address, value in registers.items():
         unit.holding[address] = value
 
 

@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- Eight more single-unit gateways are supported, from their manuals and
+  against the mock backend only: Daikin (`INMBSDAI001R000`), Hitachi
+  (`INMBSHIT001R000`), Panasonic (`INMBSPAN001R000`), Toshiba
+  (`INMBSTOS001R000`), Samsung (`INMBSSAM001R000`), Hisense
+  (`INMBSHIS001R000`), Mitsubishi Electric (`INMBSMIT001I000`) and LG
+  (`INMBSLGE001R000`).
+  `async_probe_gateway` now returns their `model`, where it used to name
+  some of them as an `unsupported_brand`. Fujitsu (`0x0D00`) is now named as
+  one.
+- `FanSpeed` gains `MEDIUM_1` and `MEDIUM_2` (the "Mid-1" and "Mid-2" of a
+  Mitsubishi Electric unit) and `SPEED_1` to `SPEED_7` (LG, whose manual
+  numbers its speeds); `VanePosition` gains `AUTO`, `NO_SWING` and `SWIRL`.
+- `BrandTable` gains `gateway_disabled_code`, the value of register 7 that
+  means disabled: 1, except on Samsung, whose manual prints 0.
+- The identity block is narrowed like the others: the switch value (register
+  48) is not read on a gateway whose manual does not document it.
+- A single-unit gateway only reads and writes the registers its brand's manual
+  documents (`BrandTable.registers`). A reading the brand has no register for
+  is `None`, its setter raises the new `UnsupportedFeatureError` (a kind of
+  `UnsupportedValueError`), and the new `readings` and `settings` attributes
+  of the device name the sub-systems that are polled. An MHI gateway is read
+  exactly as before.
+- The registers of a single-unit gateway have names: the new `Register` enum,
+  whose values are the protocol addresses. `BrandTable.registers` is a set of
+  them, written as the registers every brand documents plus the brand's own.
+- `supported_features` of a single-unit gateway says which of the readings and
+  commands that depend on the brand it has, as members of the new `Feature`
+  enum, so a caller can leave out what the gateway lacks.
+- `VanePosition` gains `POSITION_5`, `POSITION_6` and `POSITION_7`.
+- `BrandTable` has `registers`, `setpoint_min` and `setpoint_max`, and its
+  multi-unit maps are optional. The setpoint limits of a gateway that reports
+  none now come from the brand instead of a fixed 16 to 30 °C.
+- `detect_temperature_format` accepts setpoints up to 32 °C, 320 (x10 °C) and
+  94 °F, which a Hitachi unit can report.
+- Breaking: `single_unit.device.ALL`, `DEFAULT_SETPOINT_MIN` and
+  `DEFAULT_SETPOINT_MAX` are gone.
+
 ## 0.3.2 (2026-11-26)
 
 - `async_reset_gateway` of a single-unit gateway no longer raises when the

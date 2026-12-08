@@ -5,9 +5,30 @@ from collections.abc import Mapping
 from typing import Final
 
 from .base import BrandTable
+from .daikin import DAIKIN
+from .hisense import HISENSE
+from .hitachi import HITACHI
+from .lg import LG
 from .mhi import MHI
+from .mitsubishi_electric import MITSUBISHI_ELECTRIC
+from .panasonic import PANASONIC
+from .samsung import SAMSUNG
+from .toshiba import TOSHIBA
 
-BRANDS: Final[Mapping[str, BrandTable]] = {MHI.key: MHI}
+BRANDS: Final[Mapping[str, BrandTable]] = {
+    brand.key: brand
+    for brand in (
+        MHI,
+        DAIKIN,
+        HITACHI,
+        PANASONIC,
+        TOSHIBA,
+        SAMSUNG,
+        HISENSE,
+        MITSUBISHI_ELECTRIC,
+        LG,
+    )
+}
 """Every brand this library has a table for, by key."""
 
 

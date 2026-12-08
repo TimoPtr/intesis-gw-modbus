@@ -17,4 +17,7 @@ def test_key_names_present() -> None:
         "detect_temperature_format",
         "async_probe_gateway",
         "GatewayProbe",
+        "Feature",
+        "Register",
+        "UnsupportedFeatureError",
     } <= set(lib.__all__)

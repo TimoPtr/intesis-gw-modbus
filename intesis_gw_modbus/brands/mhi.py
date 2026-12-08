@@ -4,6 +4,7 @@
 from typing import Final
 
 from intesis_gw_modbus.enums import FanSpeed, Mode, VanePosition
+from intesis_gw_modbus.registers import COMMON_REGISTERS, Register
 
 from .base import BrandTable
 
@@ -92,6 +93,24 @@ MHI: Final = BrandTable(
         3: VanePosition.POSITION_3,
         4: VanePosition.POSITION_4,
         10: VanePosition.SWING,
+    },
+    # Single-unit manual r6.4 section 4.2
+    registers=COMMON_REGISTERS
+    | {
+        Register.SETPOINT_MAX,
+        Register.SETPOINT_MIN,
+        Register.WINDOW_OPEN,
+        Register.ERROR_RESET,
+        Register.CONTROL_LOCK,
+        Register.SWITCH_VALUE,
+        Register.ERROR_ADDRESS,
+        Register.UNDERVOLTAGE_HOURS,
+        Register.OUTDOOR_INTAKE_TEMPERATURE,
+        Register.INPUT_REFERENCE_TEMPERATURE,
+        Register.RETURN_PATH_TEMPERATURE,
+        Register.BLOCK_PERIODIC_SENDINGS,
+        Register.MASTER,
+        Register.GATEWAY_RESET,
     },
     multi_modes={0: Mode.COOL, 1: Mode.HEAT, 2: Mode.FAN, 3: Mode.AUTO, 4: Mode.DRY},
     multi_fan_speeds={
