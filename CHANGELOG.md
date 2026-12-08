@@ -14,6 +14,9 @@
 - `FanSpeed` gains `MEDIUM_1` and `MEDIUM_2` (the "Mid-1" and "Mid-2" of a
   Mitsubishi Electric unit) and `SPEED_1` to `SPEED_7` (LG, whose manual
   numbers its speeds); `VanePosition` gains `AUTO`, `NO_SWING` and `SWIRL`.
+- `available_fan_speeds` follows the unit's speed count (register 21) only
+  on a brand whose manual maps the codes by count (MHI). On the others it
+  returns every speed the manual lists.
 - `BrandTable` gains `gateway_disabled_code`, the value of register 7 that
   means disabled: 1, except on Samsung, whose manual prints 0.
 - The identity block is narrowed like the others: the switch value (register

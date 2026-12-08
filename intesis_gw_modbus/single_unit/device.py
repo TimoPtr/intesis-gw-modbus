@@ -74,6 +74,7 @@ FEATURE_REGISTERS: Final[Mapping[Feature, Register]] = {
     Feature.RETURN_PATH_TEMPERATURE: Register.RETURN_PATH_TEMPERATURE,
     Feature.BLOCK_PERIODIC_SENDINGS: Register.BLOCK_PERIODIC_SENDINGS,
     Feature.BUS_MASTER: Register.MASTER,
+    Feature.ERROR_ADDRESS: Register.ERROR_ADDRESS,
     Feature.ERROR_RESET: Register.ERROR_RESET,
     Feature.GATEWAY_RESET: Register.GATEWAY_RESET,
 }
@@ -287,7 +288,15 @@ class IntesisSingleUnitGateway(Device):
 
     @property
     def available_fan_speeds(self) -> tuple[FanSpeed, ...]:
-        """Auto plus the speeds the unit reports having (register 21)."""
+        """
+        Return the fan speeds the unit can be set to.
+
+        Where the brand's manual ties the codes to the number of speeds the
+        unit reports (register 21), auto plus that many. Otherwise every speed
+        the manual lists: nothing says which codes a smaller unit keeps.
+        """
+        if not self.brand.fan_speed_sets:
+            return tuple(self.brand.fan_speeds.values())
         count = self.max_fan_speeds
         if count is None:
             count = DEFAULT_FAN_SPEED_COUNT

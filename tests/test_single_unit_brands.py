@@ -54,6 +54,7 @@ def test_daikin_supported_features(mock_modbus_unit: MockModbusUnit) -> None:
     assert daikin(mock_modbus_unit).supported_features == {
         Feature.UNDERVOLTAGE_HOURS,
         Feature.BLOCK_PERIODIC_SENDINGS,
+        Feature.ERROR_ADDRESS,
     }
 
 
@@ -65,6 +66,7 @@ def test_hitachi_supported_features(mock_modbus_unit: MockModbusUnit) -> None:
         Feature.BUS_MASTER,
         Feature.ERROR_RESET,
         Feature.GATEWAY_RESET,
+        Feature.ERROR_ADDRESS,
     }
 
 

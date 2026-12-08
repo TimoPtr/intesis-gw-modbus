@@ -187,6 +187,23 @@ async def test_gateway_disablement_elsewhere(
     assert mock_modbus_unit.holding[7] == 0
 
 
+@pytest.mark.parametrize("brand", [b for b in BRANDS.values() if not b.fan_speed_sets])
+@pytest.mark.parametrize("count", [None, 1, 2, 3])
+async def test_every_fan_speed_is_offered_whatever_the_unit_reports(
+    mock_modbus_unit: MockModbusUnit, brand: BrandTable, count: int | None
+) -> None:
+    # Only the MHI manual says which codes a unit with fewer speeds uses, so
+    # register 21 must not hide a speed of another brand.
+    d = gateway(mock_modbus_unit, brand)
+    mock_modbus_unit.holding[21] = INIT_VALUE if count is None else count
+    await d.async_update()
+    assert d.max_fan_speeds == count
+    assert d.available_fan_speeds == tuple(brand.fan_speeds.values())
+    highest = max(brand.fan_speeds)
+    await d.async_set_fan_speed(brand.fan_speeds[highest])
+    assert mock_modbus_unit.holding[2] == highest
+
+
 def test_fan_speeds() -> None:
     three = {0: FanSpeed.AUTO, 1: FanSpeed.LOW, 2: FanSpeed.MEDIUM, 3: FanSpeed.HIGH}
     assert PANASONIC.fan_speeds == three
@@ -244,6 +261,7 @@ def test_supported_features(mock_modbus_unit: MockModbusUnit) -> None:
     assert features(TOSHIBA) == {Feature.BLOCK_PERIODIC_SENDINGS}
     assert features(MITSUBISHI_ELECTRIC) == {Feature.BLOCK_PERIODIC_SENDINGS}
     assert features(PANASONIC) == {
+        Feature.ERROR_ADDRESS,
         Feature.SETPOINT_LIMITS,
         Feature.WINDOW_STATUS,
         Feature.INPUT_REFERENCE_TEMPERATURE,
@@ -252,6 +270,7 @@ def test_supported_features(mock_modbus_unit: MockModbusUnit) -> None:
         Feature.GATEWAY_RESET,
     }
     assert features(SAMSUNG) == {
+        Feature.ERROR_ADDRESS,
         Feature.RETURN_PATH_TEMPERATURE,
         Feature.BLOCK_PERIODIC_SENDINGS,
         Feature.BUS_MASTER,
@@ -266,6 +285,7 @@ def test_supported_features(mock_modbus_unit: MockModbusUnit) -> None:
         Feature.GATEWAY_RESET,
     }
     assert features(HISENSE) == {
+        Feature.ERROR_ADDRESS,
         Feature.SETPOINT_LIMITS,
         Feature.WINDOW_STATUS,
         Feature.RETURN_PATH_TEMPERATURE,

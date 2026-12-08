@@ -98,5 +98,6 @@ class Feature(StrEnum):
     RETURN_PATH_TEMPERATURE = "return_path_temperature"
     BLOCK_PERIODIC_SENDINGS = "block_periodic_sendings"
     BUS_MASTER = "bus_master"
+    ERROR_ADDRESS = "error_address"
     ERROR_RESET = "error_reset"
     GATEWAY_RESET = "gateway_reset"
