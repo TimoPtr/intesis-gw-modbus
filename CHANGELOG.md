@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-08)
 
 - Eight more single-unit gateways are supported, from their manuals and
   against the mock backend only: Daikin (`INMBSDAI001R000`), Hitachi
